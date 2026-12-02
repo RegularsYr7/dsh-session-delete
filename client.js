@@ -1,10 +1,10 @@
-/* @yanyu/dsh-session-delete — 浏览器半侧：会话右键菜单「删除会话」+ 二次确认对话框。
+/* @yanyuovo/dsh-session-delete — 浏览器半侧：会话右键菜单「删除会话」+ 二次确认对话框。
  *
  * 宿主半侧（lib/index.js）提供能力：POST /api/session.delete 与 /api/session.restore。
  * 这里只做 UI：菜单项 → 确认框（先 dry-run 列出将被搬走的落点）→ 真删 → 刷新会话列表。
  */
 window.__ModuleLoader__.load({
-  id: "@yanyu/dsh-session-delete",
+  id: "@yanyuovo/dsh-session-delete",
   factory: (require) => {
     var module = { exports: {} };
     var exports = module.exports;
@@ -13,7 +13,7 @@ window.__ModuleLoader__.load({
     const { createPortal } = require("react-dom");
     const h = React.createElement;
 
-    const NAME = "@yanyu/dsh-session-delete";
+    const NAME = "@yanyuovo/dsh-session-delete";
     const NS = "sessionDelete";
     /** 浏览器侧走的文档-相对路由（宿主注册的是 /api/session.delete）。 */
     const DELETE_ROUTE = "api/session.delete";
@@ -298,7 +298,7 @@ window.__ModuleLoader__.load({
           return (DICT.en[key] ?? key);
         }
       };
-      ctx.effect(() => ctx.locale.register(NS, DICT), "@yanyu/dsh-session-delete: dictionaries");
+      ctx.effect(() => ctx.locale.register(NS, DICT), "@yanyuovo/dsh-session-delete: dictionaries");
 
       // 菜单项：会话右键菜单。contextMenus 不在时不注册（宿主工具仍然可用）。
       ctx.inject(["contextMenus"], (child) => {
@@ -317,14 +317,14 @@ window.__ModuleLoader__.load({
               store.set({ sessionId: target.sessionId, displayTitle: target.displayTitle });
             },
           }],
-        }), "@yanyu/dsh-session-delete: session menu");
+        }), "@yanyuovo/dsh-session-delete: session menu");
       });
 
       // 对话框挂进 shell.overlay（官方模态框都住这里）。
       ctx.inject(["sessions"], (child) => {
         child.slots.inject("shell.overlay", () => child.slots.register({
           name: "shell.overlay",
-          id: "@yanyu/dsh-session-delete.confirm",
+          id: "@yanyuovo/dsh-session-delete.confirm",
           order: 40,
         }, () => h(DeleteDialog, { t, sessions: child.sessions })));
       });

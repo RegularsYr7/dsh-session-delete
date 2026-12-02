@@ -1,7 +1,7 @@
 /**
- * @yanyu/dsh-session-delete — 会话真正删除（宿主半侧 / harness 插件实现）
+ * @yanyuovo/dsh-session-delete — 会话真正删除（宿主半侧 / harness 插件实现）
  *
- * 与本地开发版 @yanyu/dsh-session-delete v1.0.0 对齐的能力：
+ * 与本地开发版 @yanyuovo/dsh-session-delete v1.0.0 对齐的能力：
  *   删除一次会话要同时清掉四处落点，缺一处就会在 UI 里留下"幽灵会话"或残留磁盘占用：
  *     1. 会话日志目录   $DSH_HOME/sessions/<workspace-slug>/session-<id>/   (session.v4.jsonl.zstd + session.lock)
  *     2. 投影缓存       $DSH_HOME/storages/session_projcache/sessions/session-<id>.json
@@ -15,7 +15,7 @@
  *   - 会话目录里还有 session.lock（会话活着）时拒绝执行，除非 force=true。
  *   - session_id 严格校验，防目录穿越。
  *
- * @module @yanyu/dsh-session-delete
+ * @module @yanyuovo/dsh-session-delete
  */
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
@@ -26,7 +26,7 @@ import path from 'node:path'
 import { ToolArgsError, defineTool } from '@deepseek-ai/dsh-tools'
 
 /** Cordis 插件名（与包名一致，见 cordis.patch.yml；entry id 是树内标识，name 才是模块说明符）。 */
-export const name = '@yanyu/dsh-session-delete'
+export const name = '@yanyuovo/dsh-session-delete'
 
 /** 依赖的宿主服务：只需要工具注册表。 */
 export const inject = ['tools']
@@ -698,7 +698,7 @@ export function apply(ctx) {
         includeRewind: body.includeRewind ?? body.include_rewind,
         trashDir: body.trashDir ?? body.trash_dir,
       }, ctx)),
-    }), '@yanyu/dsh-session-delete: delete route')
+    }), '@yanyuovo/dsh-session-delete: delete route')
     child.effect(() => connection.fetch.register({
       path: SESSION_RESTORE_PATH,
       methods: ['POST'],
@@ -709,7 +709,7 @@ export function apply(ctx) {
         trashDir: body.trashDir ?? body.trash_dir,
         overwrite: body.overwrite,
       })),
-    }), '@yanyu/dsh-session-delete: restore route')
+    }), '@yanyuovo/dsh-session-delete: restore route')
   })
   ctx.tools.register(
     defineTool({

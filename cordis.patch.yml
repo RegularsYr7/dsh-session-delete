@@ -1,7 +1,7 @@
-# @yanyu/dsh-session-delete bundle patch —— 把会话删除插件挂进 DSH 配置树
+# @yanyuovo/dsh-session-delete bundle patch —— 把会话删除插件挂进 DSH 配置树
 #
 # 行 id 必须与包名一致（商城上架契约按它比对 entryIds），且 "id: 值" 这一行
 # 不能带行尾注释：预检用正则抓该行值并要求其后直接换行。
 - insert:
-    - id: '@yanyu/dsh-session-delete'
-      name: '@yanyu/dsh-session-delete'
+    - id: '@yanyuovo/dsh-session-delete'
+      name: '@yanyuovo/dsh-session-delete'
