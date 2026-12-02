@@ -1,4 +1,4 @@
-# @yanyuovo/dsh-session-delete
+# @rainybox/dsh-session-delete
 
 Delete a DSH session for real. The "delete session" action in the DSH session list only removes
 the row; the session leaves four footprints on disk. This plugin collects all four and **moves,
@@ -17,9 +17,9 @@ cd dsh-session-delete
 dsh plugin --profile desktop add link:$PWD
 ```
 
-or add `"@yanyuovo/dsh-session-delete": "link:/absolute/path/to/dsh-session-delete"` to the dependencies of
+or add `"@rainybox/dsh-session-delete": "link:/absolute/path/to/dsh-session-delete"` to the dependencies of
 `~/.dsh/profiles/desktop/package.json` (keep `link:`, not `file:` — `file:` is copied into a
-frozen snapshot and later edits stop taking effect), add `@yanyuovo/dsh-session-delete` to `dsh.profile.bundles`,
+frozen snapshot and later edits stop taking effect), add `@rainybox/dsh-session-delete` to `dsh.profile.bundles`,
 then `pnpm install` and restart DSH. Client modules are only scanned when the registry is
 constructed, so a new `dsh.client` declaration never appears on a hot reload.
 
@@ -36,7 +36,7 @@ The full behaviour reference (paths, HTTP routes, host rules, GUI details) follo
 
 ---
 
-# @yanyuovo/dsh-session-delete（harness 侧实现）
+# @rainybox/dsh-session-delete（harness 侧实现）
 
 DSH 的「删除会话」在 UI 上只是把会话从列表里拿掉，磁盘上还有四处落点。本插件把四处一起收口，
 并且**只搬不删**：所有目标整体挪进一个回收集合包，`session_restore` 可原样搬回。
@@ -85,6 +85,6 @@ HTTP 路由（浏览器侧用文档相对路径 `fetch('api/session.delete')`）
 dsh plugin --profile desktop add link:$PWD
 ```
 
-或在 profile 的 `package.json` `dsh.profile.bundles` 里加上 `@yanyuovo/dsh-session-delete` 后 `pnpm install`。
+或在 profile 的 `package.json` `dsh.profile.bundles` 里加上 `@rainybox/dsh-session-delete` 后 `pnpm install`。
 
 **用 `link:` 不要用 `file:`** —— `file:` 会被 pnpm 复制成冻结副本，之后改 `client.js` / `src/index.js` 都不生效。
