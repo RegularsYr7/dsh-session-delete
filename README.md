@@ -9,9 +9,11 @@ session list (red "Delete session"), and a confirmation dialog rendered on `shel
 
 ## Install
 
-Not on npm yet — install straight from source:
+Install from npm, or straight from source:
 
 ```sh
+npm i @rainybox/dsh-session-delete
+# or from source:
 git clone https://github.com/RegularsYr7/dsh-session-delete.git
 cd dsh-session-delete
 dsh plugin --profile desktop add link:$PWD
