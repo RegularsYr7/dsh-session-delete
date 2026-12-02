@@ -1,4 +1,4 @@
-# dsh-session-delete
+# @yanyu/dsh-session-delete
 
 Delete a DSH session for real. The "delete session" action in the DSH session list only removes
 the row; the session leaves four footprints on disk. This plugin collects all four and **moves,
@@ -9,17 +9,19 @@ session list (red "Delete session"), and a confirmation dialog rendered on `shel
 
 ## Install
 
-The npm name `dsh-session-delete` is owned by another publisher, so install from source instead:
+Published as `@yanyu/dsh-session-delete`. Install from npm, or straight from source:
 
 ```sh
+npm i @yanyu/dsh-session-delete
+# or from source:
 git clone https://github.com/RegularsYr7/dsh-session-delete.git
 cd dsh-session-delete
 dsh plugin --profile desktop add link:$PWD
 ```
 
-or add `"dsh-session-delete": "link:/absolute/path/to/dsh-session-delete"` to the dependencies of
+or add `"@yanyu/dsh-session-delete": "link:/absolute/path/to/dsh-session-delete"` to the dependencies of
 `~/.dsh/profiles/desktop/package.json` (keep `link:`, not `file:` — `file:` is copied into a
-frozen snapshot and later edits stop taking effect), add `dsh-session-delete` to `dsh.profile.bundles`,
+frozen snapshot and later edits stop taking effect), add `@yanyu/dsh-session-delete` to `dsh.profile.bundles`,
 then `pnpm install` and restart DSH. Client modules are only scanned when the registry is
 constructed, so a new `dsh.client` declaration never appears on a hot reload.
 
@@ -36,7 +38,7 @@ The full behaviour reference (paths, HTTP routes, host rules, GUI details) follo
 
 ---
 
-# dsh-session-delete（harness 侧实现）
+# @yanyu/dsh-session-delete（harness 侧实现）
 
 DSH 的「删除会话」在 UI 上只是把会话从列表里拿掉，磁盘上还有四处落点。本插件把四处一起收口，
 并且**只搬不删**：所有目标整体挪进一个回收集合包，`session_restore` 可原样搬回。
@@ -85,6 +87,6 @@ HTTP 路由（浏览器侧用文档相对路径 `fetch('api/session.delete')`）
 dsh plugin --profile desktop add link:$PWD
 ```
 
-或在 profile 的 `package.json` `dsh.profile.bundles` 里加上 `dsh-session-delete` 后 `pnpm install`。
+或在 profile 的 `package.json` `dsh.profile.bundles` 里加上 `@yanyu/dsh-session-delete` 后 `pnpm install`。
 
 **用 `link:` 不要用 `file:`** —— `file:` 会被 pnpm 复制成冻结副本，之后改 `client.js` / `src/index.js` 都不生效。
