@@ -85,21 +85,37 @@ window.__ModuleLoader__.load({
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
-      background: "rgba(0,0,0,0.42)",
+      background: "rgba(0,0,0,0.38)",
+      backdropFilter: "blur(2px)",
+      WebkitBackdropFilter: "blur(2px)",
       padding: "24px",
     };
     const CARD = {
-      width: "min(420px, 100%)",
-      maxHeight: "80vh",
-      display: "flex",
-      flexDirection: "column",
-      gap: "12px",
-      padding: "20px",
-      borderRadius: "12px",
+      width: "min(348px, 100%)",
+      flex: "0 0 auto",
+      alignSelf: "center",
+      boxSizing: "border-box",
+      padding: "20px 20px 16px",
+      borderRadius: "14px",
       background: "Canvas",
       color: "CanvasText",
-      boxShadow: "0 18px 48px rgba(0,0,0,0.28)",
+      boxShadow: "0 24px 64px rgba(0,0,0,0.32), 0 1px 3px rgba(0,0,0,0.14)",
       font: "13px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif",
+      cursor: "default",
+    };
+    const TITLE = { fontSize: "15px", lineHeight: "21px", fontWeight: 600, letterSpacing: "0.1px" };
+    const HINT = { marginTop: "5px", fontSize: "12.5px", lineHeight: "18px", opacity: 0.6 };
+    const ERROR = { marginTop: "9px", fontSize: "12.5px", lineHeight: "18px", color: "#e5484d" };
+    const ACTIONS = { display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "20px" };
+    const BTN = {
+      minWidth: "68px",
+      height: "31px",
+      padding: "0 14px",
+      borderRadius: "8px",
+      fontSize: "13px",
+      fontWeight: 500,
+      fontFamily: "inherit",
+      transition: "background 120ms ease, border-color 120ms ease, opacity 120ms ease",
     };
     /**
      * 确认对话框：标题 + 一行提示 + 取消/删除。删除成功后直接关闭，不留结果页。
@@ -110,6 +126,7 @@ window.__ModuleLoader__.load({
       const sessionId = request ? request.sessionId : null;
       const [busy, setBusy] = React.useState(false);
       const [error, setError] = React.useState(null);
+      const [hovered, setHovered] = React.useState(null);
 
       React.useEffect(() => {
         setBusy(false);
@@ -122,6 +139,7 @@ window.__ModuleLoader__.load({
         if (busy) return;
         store.set(null);
         setError(null);
+        setHovered(null);
       };
 
       const confirm = () => {
@@ -160,24 +178,23 @@ window.__ModuleLoader__.load({
         "aria-modal": "true",
         "aria-label": t("dialog.title"),
       }, [
-        h("div", { key: "title", style: { fontWeight: 600, fontSize: "15px" } }, t("dialog.title")),
-        h("div", { key: "body", style: { opacity: 0.72 } }, t("dialog.body")),
-        error ? h("div", { key: "err", style: { color: "#d9534f", marginTop: "-4px" }, role: "alert" }, error) : null,
-        h("div", {
-          key: "actions",
-          style: { display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "4px" },
-        }, [
+        h("div", { key: "title", style: TITLE }, t("dialog.title")),
+        h("div", { key: "body", style: HINT }, t("dialog.body")),
+        error ? h("div", { key: "err", style: ERROR, role: "alert" }, error) : null,
+        h("div", { key: "actions", style: ACTIONS }, [
           h("button", {
             key: "cancel",
             type: "button",
             onClick: close,
             disabled: busy,
+            onMouseEnter: () => setHovered("cancel"),
+            onMouseLeave: () => setHovered(null),
             style: {
-              padding: "6px 14px",
-              borderRadius: "8px",
-              border: "1px solid rgba(127,127,127,0.42)",
-              background: "transparent",
+              ...BTN,
+              border: "1px solid " + (hovered === "cancel" && !busy ? "rgba(127,127,127,0.62)" : "rgba(127,127,127,0.34)"),
+              background: hovered === "cancel" && !busy ? "rgba(127,127,127,0.10)" : "transparent",
               color: "inherit",
+              opacity: busy ? 0.5 : 1,
               cursor: busy ? "default" : "pointer",
             },
           }, t("dialog.cancel")),
@@ -186,13 +203,13 @@ window.__ModuleLoader__.load({
             type: "button",
             onClick: confirm,
             disabled: busy,
+            onMouseEnter: () => setHovered("go"),
+            onMouseLeave: () => setHovered(null),
             style: {
-              padding: "6px 14px",
-              borderRadius: "8px",
+              ...BTN,
               border: "1px solid transparent",
-              background: busy ? "rgba(217,83,79,0.42)" : "#d9534f",
+              background: busy ? "rgba(229,72,77,0.55)" : hovered === "go" ? "#cf3b40" : "#e5484d",
               color: "#fff",
-              fontWeight: 500,
               cursor: busy ? "default" : "pointer",
             },
           }, busy ? t("dialog.working") : t("dialog.confirm")),
