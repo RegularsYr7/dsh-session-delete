@@ -15,12 +15,39 @@ window.__ModuleLoader__.load({
 
     const NAME = "@rainybox/dsh-session-delete";
     const NS = "sessionDelete";
+    /** contextMenu.icon 槽位里的键，必须在 apply() 里注册同名图标。 */
+    const ICON_KEY = "session-delete.trash";
     /** 浏览器侧走的文档-相对路由（宿主注册的是 /api/session.delete）。 */
     const DELETE_ROUTE = "api/session.delete";
 
+    /**
+     * 菜单图标：垃圾桶（线性、24 视框、跟随 currentColor）。
+     * 槽位把 owner 数据以 { icon } 传进来，这里只用颜色继承，不读字段。
+     */
+    function TrashIcon() {
+      return h("svg", {
+        width: 16,
+        height: 16,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 1.7,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        "aria-hidden": "true",
+        focusable: "false",
+      }, [
+        h("path", { key: "lid", d: "M3.5 6.2h17" }),
+        h("path", { key: "neck", d: "M9.5 6.2V4.6a1.1 1.1 0 0 1 1.1-1.1h2.8a1.1 1.1 0 0 1 1.1 1.1v1.6" }),
+        h("path", { key: "body", d: "M6.2 6.2l0.9 12.4a2 2 0 0 0 2 1.9h5.8a2 2 0 0 0 2-1.9l0.9-12.4" }),
+        h("path", { key: "l1", d: "M10.3 10.3v6.4" }),
+        h("path", { key: "l2", d: "M13.7 10.3v6.4" }),
+      ]);
+    }
+
     const DICT = {
       zh: {
-        "menu.delete": "删除会话",
+        "menu.delete": "删除对话",
         "dialog.title": "删除对话",
         "dialog.body": "相关信息将移入回收站",
         "dialog.cancel": "取消",
@@ -29,7 +56,7 @@ window.__ModuleLoader__.load({
         "dialog.empty": "没有找到该会话的落点（可能已删除，或 id 不属于本机）。",
       },
       en: {
-        "menu.delete": "Delete session",
+        "menu.delete": "Delete conversation",
         "dialog.title": "Delete conversation",
         "dialog.body": "Related data moves into the trash.",
         "dialog.cancel": "Cancel",
@@ -234,6 +261,11 @@ window.__ModuleLoader__.load({
       };
       ctx.effect(() => ctx.locale.register(NS, DICT), "@rainybox/dsh-session-delete: dictionaries");
 
+      // 菜单图标：往宿主的 contextMenu.icon 键槽注册一个，菜单项的 icon.key 才能解析成组件。
+      ctx.slots.inject("contextMenu.icon", function* () {
+        yield ctx.slots.register({ name: "contextMenu.icon", key: ICON_KEY }, TrashIcon);
+      });
+
       // 菜单项：会话右键菜单。contextMenus 不在时不注册（宿主工具仍然可用）。
       ctx.inject(["contextMenus"], (child) => {
         child.effect(() => child.contextMenus.register({
@@ -244,6 +276,7 @@ window.__ModuleLoader__.load({
           resolve: (target) => [{
             id: "delete",
             label: t("menu.delete"),
+            icon: { key: ICON_KEY },
             danger: true,
             separatorBefore: true,
             afterContent: true,
