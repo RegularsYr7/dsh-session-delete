@@ -21,39 +21,21 @@ window.__ModuleLoader__.load({
     const DICT = {
       zh: {
         "menu.delete": "删除会话",
-        "dialog.title": "删除会话",
-        "dialog.intro": "把这次会话从磁盘上真正移走：会话日志、投影缓存、回滚快照、工作区注册表里的引用。",
-        "dialog.body": "会话日志、投影缓存、回滚快照与工作区引用会一起移入回收站（{count} 项 / {files} 个文件 / {bytes}），可随时用「恢复会话」原样搬回。",
-        "dialog.recoverable": "全部落点整体搬进回收站，可用「恢复会话」原样搬回。",
-        "dialog.scanning": "正在统计将被移走的文件…",
-        "dialog.targets": "将被移走 {count} 项 / {files} 个文件 / {bytes}",
-        "dialog.locks": "会话仍持有锁（可能正在运行）：{locks}",
-        "dialog.force": "仍要删除（强制）",
+        "dialog.title": "删除对话",
+        "dialog.body": "相关信息将移入回收站",
         "dialog.cancel": "取消",
         "dialog.confirm": "删除",
         "dialog.working": "删除中…",
-        "dialog.failed": "删除失败：{reason}",
-        "dialog.done": "已移入回收站：{bundle}",
         "dialog.empty": "没有找到该会话的落点（可能已删除，或 id 不属于本机）。",
-        "dialog.noRefs": "工作区注册表：无引用",
       },
       en: {
         "menu.delete": "Delete session",
-        "dialog.title": "Delete session",
-        "dialog.intro": "Remove this session from disk for real: logs, projection cache, rewind snapshots and workspace-registry references.",
-        "dialog.body": "Logs, projection cache, rewind snapshots and registry references move into the trash as one bundle ({count} item(s) / {files} file(s) / {bytes}); restore is always possible.",
-        "dialog.recoverable": "Every payload moves into the trash as one bundle and can be restored verbatim.",
-        "dialog.scanning": "Measuring what would move…",
-        "dialog.targets": "{count} item(s) / {files} file(s) / {bytes} would move",
-        "dialog.locks": "The session still holds a lock (it may be running): {locks}",
-        "dialog.force": "Delete anyway (force)",
+        "dialog.title": "Delete conversation",
+        "dialog.body": "Related data moves into the trash.",
         "dialog.cancel": "Cancel",
         "dialog.confirm": "Delete",
         "dialog.working": "Deleting…",
-        "dialog.failed": "Delete failed: {reason}",
-        "dialog.done": "Moved to trash: {bundle}",
         "dialog.empty": "No payload found for this session (already deleted, or not from this machine).",
-        "dialog.noRefs": "Workspace registry: no references",
       },
     };
 
@@ -75,19 +57,6 @@ window.__ModuleLoader__.load({
     }
 
     const store = createStore(null);
-
-    /** 字节数变可读。 */
-    function formatBytes(bytes) {
-      if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-      const units = ["B", "KB", "MB", "GB", "TB"];
-      let value = bytes;
-      let unit = 0;
-      while (value >= 1024 && unit < units.length - 1) {
-        value /= 1024;
-        unit += 1;
-      }
-      return `${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
-    }
 
     /** 调一条宿主路由；非 2xx 抛带服务端 message 的 Error。 */
     async function post(route, body) {
@@ -132,41 +101,19 @@ window.__ModuleLoader__.load({
       boxShadow: "0 18px 48px rgba(0,0,0,0.28)",
       font: "13px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif",
     };
-    const MONO = {
-      font: "11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace",
-      opacity: 0.82,
-      wordBreak: "break-all",
-    };
-
     /**
-     * 确认对话框：挂载时先做一次 dry-run 让用户看清代价，确认后才真删。
+     * 确认对话框：标题 + 一行提示 + 取消/删除。删除成功后直接关闭，不留结果页。
+     * 不做 dry-run、不显示计数、不因 session.lock 二次确认 —— 统一按强制删除提交。
      */
     function DeleteDialog({ t, sessions }) {
       const request = React.useSyncExternalStore(store.subscribe, store.get);
       const sessionId = request ? request.sessionId : null;
-      const [phase, setPhase] = React.useState("idle");
-      const [preview, setPreview] = React.useState(null);
+      const [busy, setBusy] = React.useState(false);
       const [error, setError] = React.useState(null);
-      const [force, setForce] = React.useState(false);
-      const busy = phase === "confirming";
 
       React.useEffect(() => {
-        if (sessionId === null) return undefined;
-        let cancelled = false;
-        setPhase("scanning");
-        setPreview(null);
+        setBusy(false);
         setError(null);
-        setForce(false);
-        post(DELETE_ROUTE, { sessionId, dryRun: true }).then((value) => {
-          if (cancelled) return;
-          setPreview(value);
-          setPhase("ready");
-        }).catch((reason) => {
-          if (cancelled) return;
-          setError(reason instanceof Error ? reason.message : String(reason));
-          setPhase("ready");
-        });
-        return () => { cancelled = true; };
       }, [sessionId]);
 
       if (sessionId === null) return null;
@@ -174,15 +121,14 @@ window.__ModuleLoader__.load({
       const close = () => {
         if (busy) return;
         store.set(null);
-        setPreview(null);
         setError(null);
       };
 
       const confirm = () => {
         if (busy) return;
-        setPhase("confirming");
+        setBusy(true);
         setError(null);
-        post(DELETE_ROUTE, { sessionId, dryRun: false, confirm: true, force }).then((value) => {
+        post(DELETE_ROUTE, { sessionId, dryRun: false, confirm: true, force: true }).then((value) => {
           if (value && value.deleted) {
             // 宿主已经把会话从内存摘掉了 → 它自己会推 api-session/removed。
             // 但事件可能晚到或丢，本地先摘一次保证行立刻消失（幂等）。
@@ -195,22 +141,13 @@ window.__ModuleLoader__.load({
             store.set(null);
             return;
           }
-          setPhase("ready");
+          setBusy(false);
           setError((value.warnings ?? []).join("；") || t("dialog.empty"));
         }).catch((reason) => {
-          setPhase("ready");
+          setBusy(false);
           setError(reason instanceof Error ? reason.message : String(reason));
         });
       };
-
-      const locked = preview && preview.locked === true;
-      const blocked = busy || phase === "scanning" || (locked && !force);
-      const summary = preview
-        ? t("dialog.body")
-          .replace("{count}", String(preview.targets ? preview.targets.length : 0))
-          .replace("{files}", String(preview.totalFiles ?? 0))
-          .replace("{bytes}", formatBytes(preview.totalBytes ?? 0))
-        : t("dialog.scanning");
 
       const node = h("div", {
         style: BACKDROP,
@@ -224,28 +161,8 @@ window.__ModuleLoader__.load({
         "aria-label": t("dialog.title"),
       }, [
         h("div", { key: "title", style: { fontWeight: 600, fontSize: "15px" } }, t("dialog.title")),
-        h("div", { key: "body", style: { opacity: 0.86 } }, summary),
-        h("div", { key: "sid", style: MONO }, request.displayTitle
-          ? `${request.displayTitle} · ${sessionId}`
-          : sessionId),
-        locked
-          ? h("div", {
-            key: "lock",
-            style: { color: "#d9534f" },
-          }, [
-            h("div", { key: "m" }, t("dialog.locks").replace("{locks}", (preview.locksHint ?? "session.lock"))),
-            h("label", { key: "f", style: { display: "flex", gap: "6px", alignItems: "center", marginTop: "4px" } }, [
-              h("input", {
-                key: "c",
-                type: "checkbox",
-                checked: force,
-                onChange: (event) => setForce(event.target.checked),
-              }),
-              h("span", { key: "l" }, t("dialog.force")),
-            ]),
-          ])
-          : null,
-        error ? h("div", { key: "err", style: { color: "#d9534f" }, role: "alert" }, error) : null,
+        h("div", { key: "body", style: { opacity: 0.72 } }, t("dialog.body")),
+        error ? h("div", { key: "err", style: { color: "#d9534f", marginTop: "-4px" }, role: "alert" }, error) : null,
         h("div", {
           key: "actions",
           style: { display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "4px" },
@@ -268,15 +185,15 @@ window.__ModuleLoader__.load({
             key: "go",
             type: "button",
             onClick: confirm,
-            disabled: blocked,
+            disabled: busy,
             style: {
               padding: "6px 14px",
               borderRadius: "8px",
               border: "1px solid transparent",
-              background: blocked ? "rgba(217,83,79,0.42)" : "#d9534f",
+              background: busy ? "rgba(217,83,79,0.42)" : "#d9534f",
               color: "#fff",
               fontWeight: 500,
-              cursor: blocked ? "default" : "pointer",
+              cursor: busy ? "default" : "pointer",
             },
           }, busy ? t("dialog.working") : t("dialog.confirm")),
         ]),
