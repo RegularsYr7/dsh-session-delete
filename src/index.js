@@ -1,7 +1,7 @@
 /**
  * @rainybox/dsh-session-delete — 会话真正删除（宿主半侧 / harness 插件实现）
  *
- * 与本地开发版 @rainybox/dsh-session-delete v1.0.0 对齐的能力：
+ * 与本地开发版 @rainybox/dsh-session-delete v1.1.0 对齐的能力：
  *   删除一次会话要同时清掉四处落点，缺一处就会在 UI 里留下"幽灵会话"或残留磁盘占用：
  *     1. 会话日志目录   $DSH_HOME/sessions/<workspace-slug>/session-<id>/   (session.v4.jsonl.zstd + session.lock)
  *     2. 投影缓存       $DSH_HOME/storages/session_projcache/sessions/session-<id>.json

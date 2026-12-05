@@ -1,7 +1,7 @@
 /* @rainybox/dsh-session-delete — 浏览器半侧：会话右键菜单「删除会话」+ 二次确认对话框。
  *
  * 宿主半侧（lib/index.js）提供能力：POST /api/session.delete 与 /api/session.restore。
- * 这里只做 UI：菜单项 → 确认框（先 dry-run 列出将被搬走的落点）→ 真删 → 刷新会话列表。
+ * 这里只做 UI：菜单项 → 确认框 → 真删 → 刷新列表；删的是当前对话时把主视图挪走（见 planDeparture）。
  */
 window.__ModuleLoader__.load({
   id: "@rainybox/dsh-session-delete",
@@ -105,6 +105,124 @@ window.__ModuleLoader__.load({
       return payload ?? {};
     }
 
+    // ==== 删完之后的离场 ====
+    // 「删除当前对话后主视图不关闭」的根因：删除只搬走了磁盘落点、宿主内存里的会话，
+    // 并让列表 refresh；但当前主视图的选择在 uiWorkspace 里（selection store + mainReference，
+    // retainedBy.mainView 那一格），它没有被通知，于是中央区继续挂在一条已经不存在的会话上。
+    // 这里补上：删除前拍一张离场计划（是不是主视图 / 挂哪个工作区 / 该退到哪），
+    // 删除成功后由 uiWorkspace 重新选一条；没有可退的就开一条新的 blank；
+    // uiWorkspace 缺席时至少把中央面板切回对话，不留一个悬空视图。
+
+    /** 安全取一个可选服务：宿主精简或插件不在地基里时返回 undefined，绝不抛。 */
+    function service(ctx, name) {
+      try {
+        return ctx.get(name);
+      } catch {
+        return undefined;
+      }
+    }
+
+    function snapshotOf(source) {
+      try {
+        return source === undefined || source === null ? undefined : source.getSnapshot();
+      } catch {
+        return undefined;
+      }
+    }
+
+    /**
+     * 某条会话现在是不是主视图。本地引用计数（retainInfo）是权威的，
+     * 列表行上的 retainedBy 是它的投影；任一处说"是"就按主视图处理。
+     */
+    function isMainView(sessions, sessionId) {
+      if (sessions === undefined || sessionId === undefined) return false;
+      try {
+        const live = sessions.retainInfo(sessionId);
+        if (((snapshotOf(live) || {}).retainedBy || {}).mainView > 0) return true;
+      } catch { /* 引用计数取不到就退回列表行 */ }
+      try {
+        const row = (snapshotOf(sessions.list) || {}).byId[sessionId];
+        return ((row || {}).retainedBy || {}).mainView > 0;
+      } catch {
+        return false;
+      }
+    }
+
+    /** 在候选 id 里挑第一条能用的会话：跳过被删的、已归档的，优先列表里真有行的。 */
+    function pickSuccessor(candidates, rows, excluded, archived) {
+      if (!Array.isArray(candidates) || candidates.length === 0) return undefined;
+      const usable = candidates.filter((id) => id !== excluded && !archived.has(id));
+      const listed = usable.find((id) => rows[id] !== undefined);
+      return listed === undefined ? usable[0] : listed;
+    }
+
+    /**
+     * 删除前拍一张离场计划。删完列表和会话都重算过，现场就没了，所以必须提前拍。
+     * @returns { wasMain, workspaceId, successor }
+     */
+    function planDeparture(ctx, sessionId) {
+      const sessions = service(ctx, "sessions");
+      const wasMain = isMainView(sessions, sessionId);
+      const rows = (snapshotOf(sessions && sessions.list) || {}).byId || {};
+      const view = snapshotOf(service(ctx, "workspaces") && service(ctx, "workspaces").list);
+      const archived = new Set((view && view.archivedSessionIds) || []);
+      const holder = (view && Array.isArray(view.items))
+        ? view.items.find((item) => Array.isArray(item.sessionIds) && item.sessionIds.includes(sessionId))
+        : undefined;
+      let successor = pickSuccessor(holder && holder.sessionIds, rows, sessionId, archived);
+      if (successor === undefined) {
+        successor = pickSuccessor(snapshotOf(sessions && sessions.list) && snapshotOf(sessions.list).ids,
+          rows, sessionId, archived);
+      }
+      return {
+        wasMain,
+        workspaceId: holder && holder.workspaceId,
+        successor,
+      };
+    }
+
+    /**
+     * 把主视图从被删会话上挪开。先等 sessions.refresh() 落定再选，避免选到幽灵行。
+     * 顺序：同工作区的下一条会话 → 全局列表的下一条 → 该工作区新开一条 blank。
+     */
+    function depart(ctx, plan) {
+      if (plan === undefined || !plan.wasMain) return;
+      const navigation = service(ctx, "uiWorkspace");
+      const layout = service(ctx, "layout");
+      const sessions = service(ctx, "sessions");
+
+      const openNext = () => {
+        if (navigation !== undefined) {
+          if (plan.successor !== undefined) {
+            try {
+              navigation.openSession(plan.successor);
+              return;
+            } catch { /* 目标已被一起删掉/不可寻址，落到底下的新 blank */ }
+          }
+          try {
+            // 没有兄弟会话可退：在同一条工作区里新开一条 blank，用户不会掉出现场。
+            navigation.startSession(plan.workspaceId);
+            return;
+          } catch { /* 工作区也没了，落到底下的面板兜底 */ }
+        }
+        if (layout !== undefined) {
+          try { layout.selectPanel(null); } catch { /* 面板层不在时忽略 */ }
+        }
+      };
+
+      let refreshed;
+      try {
+        refreshed = sessions === undefined ? undefined : sessions.refresh();
+      } catch {
+        refreshed = undefined;
+      }
+      if (refreshed === undefined || typeof refreshed.then !== "function") {
+        openNext();
+        return;
+      }
+      void Promise.resolve(refreshed).catch(() => {}).then(openNext);
+    }
+
     const BACKDROP = {
       position: "fixed",
       inset: 0,
@@ -147,8 +265,11 @@ window.__ModuleLoader__.load({
     /**
      * 确认对话框：标题 + 一行提示 + 取消/删除。删除成功后直接关闭，不留结果页。
      * 不做 dry-run、不显示计数、不因 session.lock 二次确认 —— 统一按强制删除提交。
+     * 删的是当前对话时，主视图要跟着离开（见 planDeparture / depart）。
      */
-    function DeleteDialog({ t, sessions }) {
+    function DeleteDialog({ t, ctx, sessions }) {
+      // 注册处把 sessions 直接传进来；万一宿主没挂上属性，再从 ctx 取一次（都不在时按"无服务"降级）。
+      const live = sessions !== undefined && sessions !== null ? sessions : service(ctx, "sessions");
       const request = React.useSyncExternalStore(store.subscribe, store.get);
       const sessionId = request ? request.sessionId : null;
       const [busy, setBusy] = React.useState(false);
@@ -173,15 +294,21 @@ window.__ModuleLoader__.load({
         if (busy) return;
         setBusy(true);
         setError(null);
+        // 先拍现场：删完之后这条会话就不在列表里了，"它是不是当前对话"再也算不出来。
+        const plan = planDeparture(ctx, sessionId);
         post(DELETE_ROUTE, { sessionId, dryRun: false, confirm: true, force: true }).then((value) => {
           if (value && value.deleted) {
             // 宿主已经把会话从内存摘掉了 → 它自己会推 api-session/removed。
             // 但事件可能晚到或丢，本地先摘一次保证行立刻消失（幂等）。
             if (value.liveRelease && value.liveRelease.released) {
-              try { sessions.handleSessionRemoved?.(sessionId); } catch { /* 忽略 */ }
+              try { live && live.handleSessionRemoved && live.handleSessionRemoved(sessionId); } catch { /* 忽略 */ }
             }
-            // 列是 Host 权威的：再让 host 重算一次，磁盘已经搬走就不会再回来。
-            try { void sessions.refresh(); } catch { /* 没有 sessions 服务时忽略 */ }
+            // 删的是当前对话：把主视图挪到兄弟会话或一条新 blank 上（内部会等 refresh 再选）。
+            depart(ctx, plan);
+            // 列是 Host 权威的：删的不是当前对话时这里补一次重算；是的话 depart 已经发过。
+            if (!plan.wasMain) {
+              try { if (live && live.refresh) void live.refresh(); } catch { /* 没有 sessions 服务时忽略 */ }
+            }
             // 删完就地关闭：不弹结果页，也不给第二次点击的机会。
             store.set(null);
             return;
@@ -293,7 +420,7 @@ window.__ModuleLoader__.load({
           name: "shell.overlay",
           id: "@rainybox/dsh-session-delete.confirm",
           order: 40,
-        }, () => h(DeleteDialog, { t, sessions: child.sessions })));
+        }, () => h(DeleteDialog, { t, ctx: child, sessions: child.sessions })));
       });
     }
 

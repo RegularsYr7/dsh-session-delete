@@ -61,16 +61,33 @@ DSH 的「删除会话」在 UI 上只是把会话从列表里拿掉，磁盘上
 ## GUI（浏览器半边）
 
 `client.js` 给会话右键菜单加一条红色「删除会话 / Delete session」（`order: 700`，`separatorBefore` + `afterContent`），
-点开是在 `shell.overlay` 上的确认框：挂载即跑 dry-run 并把将被移走的 targets / 文件数 / 字节数摊开，
-有 `session.lock` 时强制要求勾「仍要删除（强制）」，成功后 `sessions.refresh()` 清掉侧栏幽灵行。
+点开是 `shell.overlay` 上的确认框「删除对话 / 相关信息将移入回收站」+ 取消/删除两键。不做 dry-run、
+不摊计数、不因 `session.lock` 二次确认：点「删除」即按 `{dryRun:false, confirm:true, force:true}`
+提交 `api/session.delete`，成功后对话框就地关闭。
 
-三条宿主规则（踩过才知道）：
+删的是**当前对话**时，主视图要跟着离开 —— 这是 `planDeparture` / `depart` 负责的部分：
+
+1. 提交前先拍现场 `planDeparture(ctx, sessionId)`：`wasMain`（`retainInfo().retainedBy.mainView > 0`
+   或列表行上的同名字段）、`workspaceId`（`workspaces.list` 里 `sessionIds` 含该会话的那条），
+   `successor`（同工作区的下一条会话，跳过被删的与 `archivedSessionIds` 里的）
+2. 成功后 `depart(ctx, plan)`：等 `sessions.refresh()` 落定 → `uiWorkspace.openSession(successor)`；
+   没有兄弟会话就 `uiWorkspace.startSession(workspaceId)` 在同工作区开一条 blank；
+   `uiWorkspace` 缺席时最后退到 `layout.selectPanel(null)`
+3. 删的不是当前对话时只补一次 `sessions.refresh()`（清掉侧栏幽灵行）
+
+根因：宿主删除只把会话标 `removed` 并从 store 摘掉、推 `api-session/removed`，而「哪条会话是主视图」
+在 `uiWorkspace` 的私有 selection store（`dsh.sessions.current`）+ `retainedBy.mainView` 里，
+删除路径根本不通知它（只有归档走 `clearArchivedCurrent`）——所以必须插件自己调 `uiWorkspace`。
+
+四条宿主规则（踩过才知道）：
 
 1. `package.json` 必须有 `exports["./client"]`，否则宿主抛
    `client-modules: <pkg> declares dsh.client but exports no "./client" bundle`
 2. `dsh.client.platform` 必须是 `"web"`，其它值直接返回 `null`、不挂载
 3. `ClientModuleRegistry` 只在**构造期**扫一遍 loader entries，之后靠 `internal/plugin` 事件增量 flush，
-   没有 rescan —— 新增/修改 `dsh.client` 声明**必须重启 DSH** 才会进模块图
+   没有 rescan —— 新增/修改 `dsh.client` **声明**（`platform`/`inject`/`exports["./client"]`）必须重启 DSH 才进模块图
+4. 只改 `client.js` **内容**不用重启：随包发布的 `@deepseek-ai/dsh-client-hmr` 以默认 500ms 轮询每个
+   graph 行的 bundle 的 mtime/ctime/size，变化后推向浏览器并原地重执行插件（React state 丢失，会话与工作区不丢）
 
 HTTP 路由（浏览器侧用文档相对路径 `fetch('api/session.delete')`）：
 

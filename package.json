@@ -1,6 +1,6 @@
 {
   "name": "@rainybox/dsh-session-delete",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Delete a DSH session for real: move its log directory, projection cache, rewind snapshots and workspace-registry references into one restorable trash bundle. Dry-run by default.",
   "type": "module",
   "main": "lib/index.js",
